@@ -20,31 +20,30 @@ def launch_setup(context, *args, **kwargs):
 
     base_link_frame = LaunchConfiguration("base_link_frame").perform(context)
     if not base_link_frame:
-        base_link_frame = f"{robot_namespace}/base_link_enu"
+        base_link_frame = f"{robot_namespace}/base_link"
+
     map_frame_value = map_frame.perform(context)
     if not map_frame_value:
         map_frame_value = f"{robot_namespace}/map"
+
     odom_frame_value = LaunchConfiguration("ekf_odom_frame").perform(context)
     if not odom_frame_value:
         odom_frame_value = f"{robot_namespace}/odom"
+
     world_frame_value = LaunchConfiguration("ekf_world_frame").perform(context)
     if not world_frame_value:
         world_frame_value = map_frame_value
-    datum_latitude = float(LaunchConfiguration("datum_latitude").perform(context))
-    datum_longitude = float(LaunchConfiguration("datum_longitude").perform(context))
-    datum_heading = float(LaunchConfiguration("datum_heading").perform(context))
 
-    ekf_overrides = {
-        "map_frame": map_frame_value,
-        "odom_frame": odom_frame_value,
-        "base_link_frame": base_link_frame,
-        "world_frame": world_frame_value,
-        "publish_tf": publish_tf,
-        "odom0": "fastlio/odometry",
-        # "odom1": "sensors/gps/odometry",
-    }
+    output_odom_topic = LaunchConfiguration("output_odom_topic").perform(context)
+    if not output_odom_topic:
+        output_odom_topic = "odometry/filtered_enu"
+
+    output_ned_odom_topic = LaunchConfiguration("output_ned_odom_topic").perform(context)
+    if not output_ned_odom_topic:
+        output_ned_odom_topic = "odometry/filtered"
+
     gps_anchor_overrides = {
-        "gps_topic": "sensors/gps/fix",
+        "gps_topic": "sensors/gps/fix_rtk",
         "fastlio_map_frame": map_frame_value,
         "position_frame": f"{robot_namespace}/gps_frame",
         "base_frame": base_link_frame,
@@ -67,32 +66,63 @@ def launch_setup(context, *args, **kwargs):
                 "--child-frame-id", "world_enu",
             ],
         ),
+
+        Node(
+            package="sura_localization",
+            executable="rtk_gate",
+            name="rtk_gate",
+            output="screen",
+            parameters=[config_file],
+        ),
+
+        # Sin datum: navsat alinea el primer fix RTK (via rtk_gate) con la pose
+        # del EKF en ese instante; el rumbo es el yaw de FAST-LIO + yaw_offset.
+        # navsat necesita la salida ENU del EKF, no la NED (odometry/filtered).
         Node(
             package="robot_localization",
             executable="navsat_transform_node",
             name="navsat_transform_node",
             output="screen",
-            parameters=[
-                config_file,
-                {
-                    "wait_for_datum": True,
-                    "datum": [datum_latitude, datum_longitude, datum_heading],
-                },
+            parameters=[config_file],
+            remappings=[
+                ("gps/fix", "sensors/gps/fix_rtk"),
+                ("odometry/filtered", output_odom_topic),
+                ("odometry/gps", "sensors/gps/odometry"),
             ],
         ),
+
         Node(
             package="robot_localization",
             executable="ekf_node",
             name="ekf_filter_node",
             output="screen",
-            parameters=[config_file, ekf_overrides],
+            parameters=[config_file],
+            remappings=[
+                ("odometry/filtered", output_odom_topic),
+            ],
         ),
+
         Node(
             package="sura_sensors",
             executable="gps_anchor_node",
             name="gps_anchor_node",
             output="screen",
             parameters=[config_file, gps_anchor_overrides],
+        ),
+
+        Node(
+            package="sura_localization",
+            executable="enu_to_ned_odometry",
+            name="enu_to_ned_odometry",
+            output="screen",
+            parameters=[
+                {
+                    "input_topic": output_odom_topic,
+                    "output_topic": output_ned_odom_topic,
+                    "frame_id": LaunchConfiguration("ned_world_frame"),
+                    "child_frame_id": base_link_frame,
+                }
+            ],
         ),
     ]
 
@@ -106,9 +136,28 @@ def generate_launch_description():
             DeclareLaunchArgument("base_link_frame", default_value=""),
             DeclareLaunchArgument("ekf_world_frame", default_value=""),
             DeclareLaunchArgument("publish_tf", default_value="true"),
-            DeclareLaunchArgument("datum_latitude"),
-            DeclareLaunchArgument("datum_longitude"),
-            DeclareLaunchArgument("datum_heading"),
+            # Ya no se usan (navsat no espera datum), pero sura_bringup los pasa.
+            DeclareLaunchArgument("datum_latitude", default_value="0.0"),
+            DeclareLaunchArgument("datum_longitude", default_value="0.0"),
+            DeclareLaunchArgument("datum_heading", default_value="0.0"),
+
+            # EKF output in ENU
+            DeclareLaunchArgument(
+                "output_odom_topic",
+                default_value="odometry/filtered_enu",
+            ),
+
+            # Converted output in NED
+            DeclareLaunchArgument(
+                "output_ned_odom_topic",
+                default_value="odometry/filtered",
+            ),
+
+            DeclareLaunchArgument(
+                "ned_world_frame",
+                default_value="world_ned",
+            ),
+
             OpaqueFunction(function=launch_setup),
         ]
     )
