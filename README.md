@@ -179,23 +179,13 @@ flu.y = -frd.y
 flu.z = -frd.z
 ```
 
-### ENU to NED
+### Odometry in world_ned
 
-Used by `enu_to_ned_odometry`:
-
-```text
-ned.x = enu.y
-ned.y = enu.x
-ned.z = -enu.z
-```
-
-The node converts:
-
-- position
-- orientation
-- linear twist
-- angular twist
-- pose and twist covariances
+`enu_to_ned_odometry` uses the input odometry timestamp to look up the TF
+from `header.frame_id` to `world_ned` and from the input `child_frame_id`
+to the configured child frame (normally `robot_namespace/base_link`).
+It transforms the pose, twist, and both covariances into those output frames.
+If a required transform is unavailable, that odometry message is skipped.
 
 ## Quick Checks
 

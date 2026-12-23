@@ -10,8 +10,11 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
 
-foreach(target imu_ned_to_enu enu_to_ned_odometry pressure_to_pose)
+foreach(target imu_ned_to_enu enu_to_ned_odometry pressure_to_pose rtk_gate)
   add_executable(${target} src/${target}.cpp)
   ament_target_dependencies(${target}
     geometry_msgs
@@ -22,10 +25,17 @@ foreach(target imu_ned_to_enu enu_to_ned_odometry pressure_to_pose)
   target_compile_features(${target} PUBLIC cxx_std_17)
 endforeach()
 
+ament_target_dependencies(enu_to_ned_odometry
+  tf2
+  tf2_geometry_msgs
+  tf2_ros
+)
+
 install(TARGETS
   imu_ned_to_enu
   enu_to_ned_odometry
   pressure_to_pose
+  rtk_gate
   DESTINATION lib/${PROJECT_NAME}
 )
 
