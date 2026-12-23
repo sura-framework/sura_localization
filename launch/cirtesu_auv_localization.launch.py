@@ -1,5 +1,4 @@
 import os
-import yaml
 
 from ament_index_python.packages import get_package_share_directory
 
@@ -29,14 +28,24 @@ def namespaced_topic(robot_namespace, topic_name):
     return f"/{topic_name}"
 
 
-def load_node_parameters(config_path, node_name):
-    with open(config_path, "r", encoding="utf-8") as config_file:
-        config = yaml.safe_load(config_file) or {}
-    return config.get(node_name, {}).get("ros__parameters", {})
-
-
 def str_to_bool(value):
     return str(value).lower() in ("true", "1", "yes", "on")
+
+
+def world_frames(enu_frame, tank_frame):
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                get_package_share_directory("sura_localization"),
+                "launch",
+                "world_frames.launch.py",
+            )
+        ),
+        launch_arguments=[
+            ("world_frames_enu", enu_frame),
+            ("world_frames_tank", tank_frame),
+        ],
+    )
 
 
 def launch_setup(context, *args, **kwargs):
@@ -65,34 +74,20 @@ def launch_setup(context, *args, **kwargs):
         LaunchConfiguration("imu_orientation_yaw_stddev_deg").perform(context)
     )
 
-    aruco_share = get_package_share_directory("cirtesu_tank_aruco_localization")
-    aruco_config_path = os.path.join(aruco_share, "config", "aruco_map.yaml")
-    aruco_params = load_node_parameters(aruco_config_path, "aruco_map_localization")
-
     nodes = [
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="world_ned_to_cirtesu_tank",
-            output="screen",
-            arguments=[
-                "--x", "0.0",
-                "--y", "0.0",
-                "--z", "0.0",
-                "--roll", "0.0",
-                "--pitch", "0.0",
-                "--yaw", "3.1416",
-                "--frame-id", "world_ned",
-                "--child-frame-id", "cirtesu_tank",
+        world_frames("", "cirtesu_tank"),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(
+                    get_package_share_directory("sura_aruco_localization"),
+                    "launch",
+                    "aruco_map_localization.launch.py",
+                )
+            ),
+            launch_arguments=[
+                ("robot_namespace", robot_namespace),
+                ("map_file", LaunchConfiguration("aruco_map_file")),
             ],
-        ),
-        Node(
-            package="cirtesu_tank_aruco_localization",
-            executable="aruco_map_localization_node",
-            name="aruco_map_localization",
-            namespace=f"/{robot_namespace}" if robot_namespace else "",
-            output="screen",
-            parameters=[aruco_params],
         ),
     ]
 
@@ -130,6 +125,8 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
+            # Map of ArUco markers. By default, the one of the CIRTESU tank.
+            DeclareLaunchArgument("aruco_map_file", default_value=""),
             DeclareLaunchArgument("robot_namespace", default_value="bluerov"),
             DeclareLaunchArgument("environment", default_value="real"),
             DeclareLaunchArgument("config_package", default_value="sura_localization"),

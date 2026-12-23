@@ -2,9 +2,26 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def world_frames(enu_frame, tank_frame):
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                get_package_share_directory("sura_localization"),
+                "launch",
+                "world_frames.launch.py",
+            )
+        ),
+        launch_arguments=[
+            ("world_frames_enu", enu_frame),
+            ("world_frames_tank", tank_frame),
+        ],
+    )
 
 
 def launch_setup(context, *args, **kwargs):
@@ -50,22 +67,7 @@ def launch_setup(context, *args, **kwargs):
     }
 
     return [
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="world_ned_to_world_enu",
-            output="screen",
-            arguments=[
-                "--x", "0.0",
-                "--y", "0.0",
-                "--z", "0.0",
-                "--roll", "3.14159265359",
-                "--pitch", "0.0",
-                "--yaw", "1.57079632679",
-                "--frame-id", "world_ned",
-                "--child-frame-id", "world_enu",
-            ],
-        ),
+        world_frames("world_enu", ""),
 
         Node(
             package="sura_localization",
@@ -136,10 +138,6 @@ def generate_launch_description():
             DeclareLaunchArgument("base_link_frame", default_value=""),
             DeclareLaunchArgument("ekf_world_frame", default_value=""),
             DeclareLaunchArgument("publish_tf", default_value="true"),
-            # Ya no se usan (navsat no espera datum), pero sura_bringup los pasa.
-            DeclareLaunchArgument("datum_latitude", default_value="0.0"),
-            DeclareLaunchArgument("datum_longitude", default_value="0.0"),
-            DeclareLaunchArgument("datum_heading", default_value="0.0"),
 
             # EKF output in ENU
             DeclareLaunchArgument(

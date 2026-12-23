@@ -3,7 +3,8 @@ import os
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -30,6 +31,22 @@ def load_node_parameters(config_path, node_name):
     with open(config_path, "r", encoding="utf-8") as config_file:
         config = yaml.safe_load(config_file) or {}
     return config.get(node_name, {}).get("ros__parameters", {})
+
+
+def world_frames(enu_frame, tank_frame):
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                get_package_share_directory("sura_localization"),
+                "launch",
+                "world_frames.launch.py",
+            )
+        ),
+        launch_arguments=[
+            ("world_frames_enu", enu_frame),
+            ("world_frames_tank", tank_frame),
+        ],
+    )
 
 
 def launch_setup(context, *args, **kwargs):
@@ -77,22 +94,7 @@ def launch_setup(context, *args, **kwargs):
     }
 
     nodes = [
-        Node(
-            package="tf2_ros",
-            executable="static_transform_publisher",
-            name="world_ned_to_world_enu",
-            output="screen",
-            arguments=[
-                "--x", "0.0",
-                "--y", "0.0",
-                "--z", "0.0",
-                "--roll", "3.14159265359",
-                "--pitch", "0.0",
-                "--yaw", "1.57079632679",
-                "--frame-id", "world_ned",
-                "--child-frame-id", world_frame,
-            ],
-        ),
+        world_frames(world_frame, ""),
         Node(
             package="robot_localization",
             executable="ekf_node",
@@ -166,7 +168,6 @@ def launch_setup(context, *args, **kwargs):
                         "output_topic": LaunchConfiguration("pressure_pose_topic"),
                         "environment": LaunchConfiguration("environment"),
                         "frame_id": world_frame,
-                        "sensor_frame_id": namespaced_frame(robot_namespace, "pressure_link"),
                         "positive_down": True,
                         "z_scale": LaunchConfiguration("pressure_pose_z_scale"),
                         "z_offset_m": LaunchConfiguration("pressure_pose_z_offset_m"),

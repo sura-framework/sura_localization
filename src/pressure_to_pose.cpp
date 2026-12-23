@@ -20,7 +20,6 @@ public:
     declare_parameter<std::string>("output_topic", "sensors/pressure/pose");
     declare_parameter<std::string>("environment", "real");
     declare_parameter<std::string>("frame_id", "world_enu");
-    declare_parameter<std::string>("sensor_frame_id", "");
     declare_parameter<bool>("positive_down", true);
     declare_parameter<double>("surface_pressure_pa", 101325.0);
     declare_parameter<double>("fluid_density_kg_m3", 997.0);
@@ -109,9 +108,6 @@ private:
 
   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr publisher_;
   rclcpp::Subscription<sensor_msgs::msg::FluidPressure>::SharedPtr subscription_;
-
-  bool has_sim_surface_pressure_{false};
-  double sim_surface_pressure_{0.0};
 };
 
 }  // namespace
