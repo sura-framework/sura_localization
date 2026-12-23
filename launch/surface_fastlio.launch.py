@@ -66,6 +66,13 @@ def launch_setup(context, *args, **kwargs):
         "base_frame": base_link_frame,
     }
 
+    ekf_overrides = {
+        "map_frame": map_frame_value,
+        "odom_frame": odom_frame_value,
+        "base_link_frame": f"{robot_namespace}/base_link_enu",
+        "world_frame": world_frame_value,
+    }
+
     return [
         world_frames("world_enu", ""),
 
@@ -98,7 +105,7 @@ def launch_setup(context, *args, **kwargs):
             executable="ekf_node",
             name="ekf_filter_node",
             output="screen",
-            parameters=[config_file],
+            parameters=[config_file, ekf_overrides],
             remappings=[
                 ("odometry/filtered", output_odom_topic),
             ],

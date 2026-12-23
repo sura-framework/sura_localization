@@ -1,17 +1,16 @@
-/blueboat/ekf_filter_node:
+# /**/: los nodos corren bajo el namespace del robot y una clave sin namespace no se aplica.
+/**/ekf_filter_node:
   ros__parameters:
     frequency: 30.0
     sensor_timeout: 0.2
     two_d_mode: true
     publish_tf: true
-    map_frame: blueboat/map
-    odom_frame: blueboat/odom
-    base_link_frame: blueboat/base_link_enu
-    world_frame: blueboat/map
+    # map_frame, odom_frame, base_link_frame y world_frame los pone el launch con el
+    # nombre del robot.
 
     # FAST-LIO aporta movimiento relativo (differential): su pose trae
     # covarianza pero su twist viene con covarianza 0, asi que no se usa.
-    odom0: /blueboat/fastlio/odometry
+    odom0: fastlio/odometry
     odom0_config: [true,  true,  false,
                    false, false, true,
                    false, false, false,
@@ -22,7 +21,7 @@
     odom0_queue_size: 10
 
     # GPS (navsat) aporta la posicion absoluta x, y.
-    odom1: /blueboat/sensors/gps/odometry
+    odom1: sensors/gps/odometry
     odom1_config: [true,  true,  false,
                    false, false, false,
                    false, false, false,
@@ -47,7 +46,6 @@
     # imu0_pose_rejection_threshold: 0.5
     # imu0_remove_gravitational_acceleration: true
 
-# /**/: el nodo corre bajo /blueboat y una clave sin namespace no se aplica.
 /**/navsat_transform_node:
   ros__parameters:
     frequency: 10.0
@@ -75,7 +73,7 @@
     # (el EKF ya pondera por la covarianza). false: filtra siempre.
     gate_only_until_first_fix: true
 
-gps_anchor_node:
+/**/gps_anchor_node:
   ros__parameters:
     world_frame: world_enu
     origin_mode: manual
