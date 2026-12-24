@@ -1,5 +1,6 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_components/register_node_macro.hpp>
 #include <tf2/LinearMath/Matrix3x3.h>
 #include <tf2/LinearMath/Transform.h>
 #include <tf2/exceptions.h>
@@ -48,11 +49,16 @@ std::array<double, 36> transform_covariance(
   return result;
 }
 
+}  // namespace
+
+namespace sura_localization
+{
+
 class EnuToNedOdometry : public rclcpp::Node
 {
 public:
-  EnuToNedOdometry()
-  : Node("enu_to_ned_odometry"),
+  explicit EnuToNedOdometry(const rclcpp::NodeOptions & options)
+  : Node("enu_to_ned_odometry", options),
     tf_buffer_(get_clock()),
     tf_listener_(tf_buffer_)
   {
@@ -153,12 +159,6 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subscription_;
 };
 
-}  // namespace
+}  // namespace sura_localization
 
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<EnuToNedOdometry>());
-  rclcpp::shutdown();
-  return 0;
-}
+RCLCPP_COMPONENTS_REGISTER_NODE(sura_localization::EnuToNedOdometry)

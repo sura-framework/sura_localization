@@ -6,7 +6,8 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import LoadComposableNodes, Node
+from launch_ros.descriptions import ComposableNode
 
 
 def bool_launch_arg(context, name):
@@ -49,8 +50,27 @@ def world_frames(enu_frame, tank_frame):
     )
 
 
+def start_node(container, package, plugin, executable, name, parameters):
+    """Load the node into a container that is already running, or give it its own process."""
+    if container:
+        return LoadComposableNodes(
+            target_container=container,
+            composable_node_descriptions=[
+                ComposableNode(package=package, plugin=plugin, name=name, parameters=parameters)
+            ],
+        )
+    return Node(
+        package=package,
+        executable=executable,
+        name=name,
+        output="screen",
+        parameters=parameters,
+    )
+
+
 def launch_setup(context, *args, **kwargs):
     robot_namespace = LaunchConfiguration("robot_namespace").perform(context).strip("/")
+    container = LaunchConfiguration("container").perform(context)
     config_package = LaunchConfiguration("config_package").perform(context)
     config_file = LaunchConfiguration("config_file").perform(context)
     config_path = os.path.join(get_package_share_directory(config_package), config_file)
@@ -136,11 +156,12 @@ def launch_setup(context, *args, **kwargs):
 
     if bool_launch_arg(context, "convert_imu_ned_to_enu"):
         nodes.append(
-            Node(
+            start_node(
+                container,
                 package="sura_localization",
+                plugin="sura_localization::ImuNedToEnuNode",
                 executable="imu_ned_to_enu",
                 name="imu_ned_to_enu",
-                output="screen",
                 parameters=[
                     {
                         "input_topic": LaunchConfiguration("imu_ned_topic"),
@@ -157,11 +178,12 @@ def launch_setup(context, *args, **kwargs):
 
     if bool_launch_arg(context, "convert_pressure_to_pose"):
         nodes.append(
-            Node(
+            start_node(
+                container,
                 package="sura_localization",
+                plugin="sura_localization::PressureToPose",
                 executable="pressure_to_pose",
                 name="pressure_to_pose",
-                output="screen",
                 parameters=[
                     {
                         "input_topic": LaunchConfiguration("pressure_topic"),
@@ -179,11 +201,12 @@ def launch_setup(context, *args, **kwargs):
         )
 
     nodes.append(
-        Node(
+        start_node(
+            container,
             package="sura_localization",
+            plugin="sura_localization::EnuToNedOdometry",
             executable="enu_to_ned_odometry",
             name="enu_to_ned_odometry",
-            output="screen",
             parameters=[
                 {
                     "input_topic": output_odom_topic,
@@ -202,6 +225,8 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("robot_namespace", default_value=""),
+            # Container that runs the small nodes. Without one, each node has its own process.
+            DeclareLaunchArgument("container", default_value=""),
             DeclareLaunchArgument("environment", default_value="real"),
             DeclareLaunchArgument("config_package", default_value="sura_localization"),
             DeclareLaunchArgument("config_file", default_value="config/auv_localization.yaml"),

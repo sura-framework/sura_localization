@@ -6,7 +6,11 @@
 
 #include "geometry_msgs/msg/vector3.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "rclcpp_components/register_node_macro.hpp"
 #include "sensor_msgs/msg/imu.hpp"
+
+namespace sura_localization
+{
 
 struct Quat
 {
@@ -52,8 +56,8 @@ static Quat multiplyQuat(const Quat & a, const Quat & b)
 class ImuNedToEnuNode : public rclcpp::Node
 {
 public:
-  ImuNedToEnuNode()
-  : Node("imu_ned_to_enu")
+  explicit ImuNedToEnuNode(const rclcpp::NodeOptions & options)
+  : Node("imu_ned_to_enu", options)
   {
     input_topic_ = this->declare_parameter<std::string>(
       "input_topic",
@@ -288,11 +292,6 @@ private:
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
 };
 
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<ImuNedToEnuNode>());
-  rclcpp::shutdown();
+}  // namespace sura_localization
 
-  return 0;
-}
+RCLCPP_COMPONENTS_REGISTER_NODE(sura_localization::ImuNedToEnuNode)

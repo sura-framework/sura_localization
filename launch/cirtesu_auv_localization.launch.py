@@ -7,7 +7,8 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Opaq
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
-from launch_ros.actions import Node
+from launch_ros.actions import LoadComposableNodes, Node
+from launch_ros.descriptions import ComposableNode
 
 
 def namespaced_frame(robot_namespace, frame_name):
@@ -48,8 +49,27 @@ def world_frames(enu_frame, tank_frame):
     )
 
 
+def start_node(container, package, plugin, executable, name, parameters):
+    """Load the node into a container that is already running, or give it its own process."""
+    if container:
+        return LoadComposableNodes(
+            target_container=container,
+            composable_node_descriptions=[
+                ComposableNode(package=package, plugin=plugin, name=name, parameters=parameters)
+            ],
+        )
+    return Node(
+        package=package,
+        executable=executable,
+        name=name,
+        output="screen",
+        parameters=parameters,
+    )
+
+
 def launch_setup(context, *args, **kwargs):
     robot_namespace = LaunchConfiguration("robot_namespace").perform(context).strip("/")
+    container = LaunchConfiguration("container").perform(context)
 
     world_frame = LaunchConfiguration("world_frame").perform(context).strip()
     if not world_frame:
@@ -93,11 +113,12 @@ def launch_setup(context, *args, **kwargs):
 
     if str_to_bool(LaunchConfiguration("convert_imu_ned_to_enu").perform(context)):
         nodes.append(
-            Node(
+            start_node(
+                container,
                 package="sura_localization",
+                plugin="sura_localization::ImuNedToEnuNode",
                 executable="imu_ned_to_enu",
                 name="imu_ned_to_enu",
-                output="screen",
                 parameters=[
                     {
                         "input_topic": imu_ned_topic,
@@ -128,6 +149,8 @@ def generate_launch_description():
             # Map of ArUco markers. By default, the one of the CIRTESU tank.
             DeclareLaunchArgument("aruco_map_file", default_value=""),
             DeclareLaunchArgument("robot_namespace", default_value="bluerov"),
+            # Container that runs the small nodes. Without one, each node has its own process.
+            DeclareLaunchArgument("container", default_value=""),
             DeclareLaunchArgument("environment", default_value="real"),
             DeclareLaunchArgument("config_package", default_value="sura_localization"),
             DeclareLaunchArgument(
@@ -165,6 +188,7 @@ def generate_launch_description():
                 PythonLaunchDescriptionSource(auv_localization_launch),
                 launch_arguments=[
                     ("robot_namespace", LaunchConfiguration("robot_namespace")),
+                    ("container", LaunchConfiguration("container")),
                     ("environment", LaunchConfiguration("environment")),
                     ("config_package", LaunchConfiguration("config_package")),
                     ("config_file", LaunchConfiguration("config_file")),

@@ -16,6 +16,7 @@
   <exec_depend>launch_ros</exec_depend>
   <depend>nav_msgs</depend>
   <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
   <exec_depend>robot_localization</exec_depend>
   <depend>sensor_msgs</depend>
   <depend>tf2</depend>

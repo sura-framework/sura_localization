@@ -1,5 +1,6 @@
 #include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_components/register_node_macro.hpp>
 #include <sensor_msgs/msg/fluid_pressure.hpp>
 
 #include <algorithm>
@@ -7,14 +8,14 @@
 #include <memory>
 #include <string>
 
-namespace
+namespace sura_localization
 {
 
 class PressureToPose : public rclcpp::Node
 {
 public:
-  PressureToPose()
-  : Node("pressure_to_pose")
+  explicit PressureToPose(const rclcpp::NodeOptions & options)
+  : Node("pressure_to_pose", options)
   {
     declare_parameter<std::string>("input_topic", "sensors/pressure");
     declare_parameter<std::string>("output_topic", "sensors/pressure/pose");
@@ -110,12 +111,6 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::FluidPressure>::SharedPtr subscription_;
 };
 
-}  // namespace
+}  // namespace sura_localization
 
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<PressureToPose>());
-  rclcpp::shutdown();
-  return 0;
-}
+RCLCPP_COMPONENTS_REGISTER_NODE(sura_localization::PressureToPose)
